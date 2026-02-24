@@ -32,7 +32,7 @@ Projenin bilgisayarınızda çalışabilmesi için **Python 3.8 veya üzeri** bi
 
 1. Projeyi bilgisayarınıza klonlayın (veya zip olarak indirin):
    ```bash
-   git clone https://github.com/emretasci/demand-optimization-project.git
+   git clone git@github.com:hbemretasci/demand-optimization-project.git
    cd demand-optimization-project
    ```
 
