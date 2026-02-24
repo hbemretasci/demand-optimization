@@ -1,0 +1,10 @@
+Doğrusal programlama ile çözülebilen bir optimizasyon problemi üzerinde çalışıyorum.Bu problemde;
+-Ürünler (Ür-1, Ür-2, Ür-3, v.b.)
+-Müşteriler (YİP, YDP)
+-Fiyat Matrisi (Müşteri ve Ürün bazında)
+-Fabrikalar (Fab-1, Fab-2, Fab-3, v.b.)
+-Kapasite Matrisi (Ürün ve Fabrika bazında)
+-Maliyet Matrisi (Ürün ve Fabrika bazında)
+-Talep Kısıtları (Müşteri ve Ürün bazında belirli değerin üstünde ve belirli değerin altında şeklinde)
+
+Bu veriler ile karı maksimizasyonunu amaçlayan bir uygulama oluşturmak istiyorum. Öncelikle bu verilerin girilebileceği ve yönetilebileceği bir web uygulaması olacak. Sonrasında bu girilen verilere göre uygulama bir doğrusal programlama modeli üretecek. Bu doğrusal programlama modelini ise scipy kütüphanesini kullanan bir python kodu çözecek. Bu projeyi adım adım oluşturmanı istiyorum.

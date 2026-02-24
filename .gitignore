@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Sanal ortamlar (Virtual Env)
+venv/
+.venv/
+env/
+ENV/
+
+# Streamlit
+.streamlit/
+
+# IDE ve İşletim Sistemi dosyaları
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Agent kalıntıları (varsa)
+.agent/
+
+# Çıktı ve kullanıcıya özel olarak inen dosyalar (Github'a gitmemesi gerekenler)
+Gereksinim_Guncel.xlsx
+Optimizasyon_Sonuclari.xlsx
