@@ -119,18 +119,51 @@ with tab3:
     st.header("Sonuçlar ve Metrikler")
     
     if 'opt_result' in st.session_state and st.session_state.opt_result["status"] == "success":
-        kpis = st.session_state.opt_result["kpis"]
-        plan = st.session_state.opt_result["plan"]
+        kpis = st.session_state.opt_result["kpis"].copy()
+        plan = st.session_state.opt_result["plan"].copy()
+        
+        # Para birimi seçimi
+        exchange_rates_df = st.session_state.data_dict.get("exchange_rates", pd.DataFrame())
+        currencies = ["TL"]
+        rates_dict = {"TL": 1.0}
+        if not exchange_rates_df.empty and "currency_id" in exchange_rates_df.columns and "rate" in exchange_rates_df.columns:
+            for _, row in exchange_rates_df.iterrows():
+                if pd.notna(row["currency_id"]) and pd.notna(row["rate"]):
+                    curr_val = str(row["currency_id"]).strip().upper()
+                    if curr_val and curr_val not in ["NAN", "NONE"]:
+                        try:
+                            rate_val = float(row["rate"])
+                            if rate_val > 0:
+                                rates_dict[curr_val] = rate_val
+                        except ValueError:
+                            pass
+                            
+        currencies = sorted(list(rates_dict.keys()))
+        
+        col_curr, _ = st.columns([1, 3])
+        with col_curr:
+            selected_currency = st.selectbox("Rapor Para Birimi", options=currencies, index=currencies.index("TL") if "TL" in currencies else 0)
+            
+        conversion_rate = rates_dict.get(selected_currency, 1.0)
+        
+        for key in ["Total Profit", "Total Revenue", "Total Cost"]:
+            if key in kpis:
+                kpis[key] = kpis[key] / conversion_rate
+                
+        currency_cols = ["Birim Fiyat", "Birim Maliyet", "Birim Kar Marjı", "Toplam Kar", "price", "cost", "margin", "total_profit"]
+        for col in currency_cols:
+            if col in plan.columns:
+                plan[col] = plan[col] / conversion_rate
         
         # Üst düzey metrikler (KPIs)
         st.markdown("### Başarı Göstergeleri")
         col1, col2, col3, col4 = st.columns(4)
         
         # Para birimi için formatlama: {:,.2f}
-        col1.metric("Toplam Kâr", f"{kpis['Total Profit']:,.2f} ₺")
+        col1.metric("Toplam Kâr", f"{kpis['Total Profit']:,.2f} {selected_currency}")
         col2.metric("Toplam Üretim (Adet)", f"{kpis['Total Production']:,.2f}")
-        col3.metric("Toplam Gelir", f"{kpis['Total Revenue']:,.2f} ₺")
-        col4.metric("Toplam Maliyet", f"{kpis['Total Cost']:,.2f} ₺")
+        col3.metric("Toplam Gelir", f"{kpis['Total Revenue']:,.2f} {selected_currency}")
+        col4.metric("Toplam Maliyet", f"{kpis['Total Cost']:,.2f} {selected_currency}")
         
         st.markdown("---")
         

@@ -14,14 +14,40 @@ def solve_model(data_dict, work_days=30):
     cost = data_dict["cost"]
     capacity = data_dict["capacity"]
     demand = data_dict["demand"]
+    exchange_rates = data_dict.get("exchange_rates", pd.DataFrame())
     
     if any(df.empty for df in [price, cost, capacity, demand]):
         return {"status": "error", "message": "Gerekli veriler (Fiyat, Maliyet, Kapasite veya Talep) eksik. Lüften önce verileri yükleyin veya tablolara girin."}
 
+    # Döviz kurlarını çek (TL bazı)
+    rates_dict = {"TL": 1.0}
+    if not exchange_rates.empty and "currency_id" in exchange_rates.columns and "rate" in exchange_rates.columns:
+        for _, row in exchange_rates.iterrows():
+            if pd.notna(row["currency_id"]) and pd.notna(row["rate"]):
+                curr_val = str(row["currency_id"]).strip().upper()
+                if curr_val and curr_val not in ["NAN", "NONE"]:
+                    try:
+                        rate_val = float(row["rate"])
+                        if rate_val > 0:
+                            rates_dict[curr_val] = rate_val
+                    except ValueError:
+                        pass
+
+    # price ve cost verilerini TL'ye dönüştür
+    price_tl = price.copy()
+    if "currency_id" not in price_tl.columns:
+        price_tl["currency_id"] = "TL"
+    price_tl["price"] = price_tl.apply(lambda row: row["price"] * rates_dict.get(str(row["currency_id"]).strip().upper(), 1.0), axis=1)
+
+    cost_tl = cost.copy()
+    if "currency_id" not in cost_tl.columns:
+        cost_tl["currency_id"] = "TL"
+    cost_tl["cost"] = cost_tl.apply(lambda row: row["cost"] * rates_dict.get(str(row["currency_id"]).strip().upper(), 1.0), axis=1)
+
     # Karar değişkenlerini belirlemek için verileri ürün bazlı bileştir
     # Her bir mümkün rota (product, factory, customer)
-    demand_price = pd.merge(demand, price, on=["product_id", "customer_id"], how="inner")
-    cost_capacity = pd.merge(cost, capacity, on=["product_id", "factory_id"], how="inner")
+    demand_price = pd.merge(demand, price_tl, on=["product_id", "customer_id"], how="inner")
+    cost_capacity = pd.merge(cost_tl, capacity, on=["product_id", "factory_id"], how="inner")
 
     # Bütün pfc (Ürün, Fabrika, Müşteri) kombinasyonları
     df_var = pd.merge(cost_capacity, demand_price, on="product_id", how="inner")

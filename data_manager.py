@@ -9,10 +9,11 @@ def get_empty_templates():
         "products": pd.DataFrame(columns=["product_id", "product_name"]),
         "customers": pd.DataFrame(columns=["customer_id", "customer_name"]),
         "factories": pd.DataFrame(columns=["factory_id", "factory_name"]),
-        "price": pd.DataFrame(columns=["product_id", "customer_id", "price"]),
-        "cost": pd.DataFrame(columns=["product_id", "factory_id", "cost"]),
+        "price": pd.DataFrame(columns=["product_id", "customer_id", "price", "currency_id"]),
+        "cost": pd.DataFrame(columns=["product_id", "factory_id", "cost", "currency_id"]),
         "capacity": pd.DataFrame(columns=["product_id", "factory_id", "capacity"]),
-        "demand": pd.DataFrame(columns=["product_id", "customer_id", "min_demand", "max_demand"])
+        "demand": pd.DataFrame(columns=["product_id", "customer_id", "min_demand", "max_demand"]),
+        "exchange_rates": pd.DataFrame(columns=["currency_id", "rate"])
     }
 
 def load_data(uploaded_file):
@@ -30,6 +31,24 @@ def load_data(uploaded_file):
             if key in xls:
                 # Veriyi string'e veya sayıya dönüştürürken sorun yaşamamak için temel temizlik yapılabilir
                 templates[key] = xls[key].copy()
+                
+                # Geriye dönük uyumluluk ve Türkçe kolon isimlerini standartlaştırma
+                col_rename_map = {}
+                for c in templates[key].columns:
+                    c_lower = str(c).lower().strip()
+                    if key in ["price", "cost", "exchange_rates"]:
+                        if c_lower in ["currency", "para birimi", "parabirimi", "döviz", "para_birimi_id", "currency_id"]:
+                            col_rename_map[c] = "currency_id"
+                    if key == "exchange_rates":
+                        if c_lower in ["rate", "kur", "değer", "deger", "oran", "fiyat"]:
+                            col_rename_map[c] = "rate"
+                
+                if col_rename_map:
+                    templates[key].rename(columns=col_rename_map, inplace=True)
+                
+                if key in ["price", "cost"]:
+                    if "currency_id" not in templates[key].columns:
+                        templates[key]["currency_id"] = "TL"
             
         return templates
     except Exception as e:
@@ -60,6 +79,7 @@ def validate_data(data_dict):
     cost = data_dict.get("cost", pd.DataFrame())
     capacity = data_dict.get("capacity", pd.DataFrame())
     demand = data_dict.get("demand", pd.DataFrame())
+    exchange_rates = data_dict.get("exchange_rates", pd.DataFrame())
     
     if products.empty:
         errors.append("Products tablosu boş! Ürün tanımlanmamış.")
@@ -73,6 +93,31 @@ def validate_data(data_dict):
     for name, df in data_dict.items():
         if df.isnull().values.any():
             errors.append(f"{name.capitalize()} tablosunda boş (null/NaN) hücreler bulunuyor. Lütfen temizleyin.")
+
+    # Döviz kurları tutarlılığı kontrolü
+    defined_currencies = set(["TL"])
+    if not exchange_rates.empty and "currency_id" in exchange_rates.columns:
+        defined_currencies.update(exchange_rates["currency_id"].dropna().unique())
+        
+        # Kur değeri kontrolü
+        if "rate" in exchange_rates.columns and (exchange_rates["rate"] <= 0).any():
+            errors.append("Döviz kurları (exchange_rates) tablosunda 0 veya negatif kur değeri bulunamaz.")
+
+    # Fiyat ve Maliyet tablolarındaki currency kullanımı kontrolü
+    used_currencies = set()
+    if not price.empty and "currency_id" in price.columns:
+        if price["currency_id"].isnull().any():
+            errors.append("Fiyat (price) tablosunda para birimi (currency_id) boş bırakılan satırlar var.")
+        used_currencies.update(price["currency_id"].dropna().unique())
+        
+    if not cost.empty and "currency_id" in cost.columns:
+        if cost["currency_id"].isnull().any():
+            errors.append("Maliyet (cost) tablosunda para birimi (currency_id) boş bırakılan satırlar var.")
+        used_currencies.update(cost["currency_id"].dropna().unique())
+        
+    for curr in used_currencies:
+        if curr not in defined_currencies:
+            errors.append(f"'{curr}' para birimi kullanılmış ancak 'exchange_rates' tablosunda tanımlanmamış. Lütfen kur değerini girin.")
 
     # Ürün bazlı eşleşme ve eksik tanım kontrolleri
     for p_id in product_ids:
